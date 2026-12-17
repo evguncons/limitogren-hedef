@@ -371,6 +371,7 @@
                         <option value="Kocaeli">Kocaeli</option>
                         <option value="Bursa">Bursa</option>
                         <option value="Düzce">Düzce</option>
+                        <option value="Sakarya">Sakarya</option>
                     </select>
                 </div>
                 <div>
@@ -396,6 +397,7 @@
                         <option value="Çayırova Şubesi">Çayırova Şubesi</option>
                         <option value="Gebze Şubesi">Gebze Şubesi</option>
                         <option value="Düzce Şubesi">Düzce Şubesi</option>
+                        <option value="Hendek Şubesi">Hendek Şubesi</option>
                     </select>
                 </div>
             </div>
@@ -542,7 +544,8 @@
         "İstanbul Anadolu": ["Sancaktepe", "Beykoz", "Sultanbeyli", "Çekmeköy"],
         "Kocaeli": ["Çayırova", "Gebze", "Derince", "İzmit", "Körfez", "Gölcük"],
         "Bursa": ["İnegöl"],
-        "Düzce": ["Burhaniye"]
+        "Düzce": ["Burhaniye"],
+        "Sakarya": ["Hendek"]
     };
 
     const branchInfo = {
@@ -558,7 +561,9 @@
         "Kavacık Şubesi": { shortName: "Kavacık", address: "Kavacık Mahallesi Fatih Sultan Mehmet Caddesi No:15 Beykoz/İstanbul", mapUrl: "https://maps.app.goo.gl/2Y9f8t6A8d1B2hK18" },
         "Çayırova Şubesi": { shortName: "Çayırova", address: "Yeni Mahallesi, Fatih Caddesi, No:25, Çayırova/Kocaeli", mapUrl: "https://maps.app.goo.gl/6W4h8L9f2k3s4A5g6" },
         "Gebze Şubesi": { shortName: "Gebze", address: "Hacıhalil, Yeni Bağdat Cd. No:386, Gebze/Kocaeli", mapUrl: "https://maps.app.goo.gl/1S8H9g2L9r3F9yM58" },
-        "Düzce Şubesi": { shortName: "Düzce", address: "DÜZCE MERKEZ, Burhaniye, Atatürk Blv. 34B, 81010 BURHANİYE/Düzce", mapUrl: "https://share.google/nYgEw6zaCA0o7EVnJ" }
+        "Düzce Şubesi": { shortName: "Düzce", address: "DÜZCE MERKEZ, Burhaniye, Atatürk Blv. 34B, 81010 BURHANİYE/Düzce", mapUrl: "https://share.google/nYgEw6zaCA0o7EVnJ" },
+        // Mağaza Google Haritalar'a eklenince mapUrl doldurulacak (boşken yol tarifi butonu gizlenir)
+        "Hendek Şubesi": { shortName: "Hendek", address: "Dereboğazı, 1000. Sk No:3, 54300 Hendek/Sakarya", mapUrl: "" }
     };
 
     function checkLocalStorageSpam(phone) {
@@ -819,7 +824,8 @@
 
                     document.getElementById('hl-success-branch-name').innerText = bShortName;
                     document.getElementById('hl-success-branch-address').innerText = bAddress;
-                    document.getElementById('hl-btn-nav').href = bMapUrl;
+                    document.getElementById('hl-btn-nav').href = bMapUrl || "#";
+                    document.getElementById('hl-btn-nav').style.display = bMapUrl ? '' : 'none';
 
                     const whatsappMessage = `Merhaba, Hedef AVM'den ${amount} ₺ ön onaylı alışveriş limiti kazandım! 🎉\n\nAdım: ${formattedName} ${capitalizeFirstLetter(surname)}\nGeçerli Mağaza: ${branch}\nAdres: ${bAddress}`;
                     const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(whatsappMessage)}`;
