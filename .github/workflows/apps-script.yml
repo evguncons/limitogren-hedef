@@ -1,0 +1,67 @@
+name: Apps Script'i güncelle
+
+# main'e gelen apps-script/ değişiklikleri Apps Script projesine yüklenir ve
+# formun kullandığı mevcut web uygulaması adresi yeni sürüme geçirilir.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps-script/**"
+      - ".github/workflows/apps-script.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-script
+  cancel-in-progress: false
+
+env:
+  DEPLOYMENT_ID: AKfycbzLRX0MaeYLhFbmr9k4r87dFn_rnuuVSvJXdTodZuumZzdfOYj3J9hQrjp-LaKQn70d
+
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g @google/clasp@3.4.1
+
+      - name: Google girişi
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "::error::CLASPRC_JSON secret'ı tanımlı değil (apps-script/README.md)."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+
+      - name: Ayarlar dosyasını Apps Script'ten al
+        run: |
+          SCRIPT_ID=$(jq -r .scriptId apps-script/.clasp.json)
+          mkdir "$RUNNER_TEMP/mevcut" && cd "$RUNNER_TEMP/mevcut"
+          clasp clone-script "$SCRIPT_ID" > /dev/null
+          if [ ! -s Ayarlar.js ]; then
+            echo "::error::Apps Script projesinde Ayarlar dosyası yok; yükleme durduruldu."
+            exit 1
+          fi
+          cp Ayarlar.js "$GITHUB_WORKSPACE/apps-script/Ayarlar.js"
+
+      - name: Yükle ve yayınla
+        working-directory: apps-script
+        run: |
+          clasp push --force
+          clasp update-deployment "$DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA::7}"
+
+      - name: Yayını kontrol et
+        run: |
+          sleep 5
+          SONUC=$(curl -sSL --retry 3 "https://script.google.com/macros/s/$DEPLOYMENT_ID/exec?saglik=1")
+          echo "$SONUC"
+          echo "$SONUC" | jq -e 'length > 0 and all(.[]; . == true)'
