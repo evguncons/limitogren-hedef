@@ -1,5 +1,6 @@
 import streamlit as st
 import streamlit.components.v1 as components
+import base64
 import os
 
 # -----------------------------------------------------------------------------
@@ -44,6 +45,7 @@ st.markdown("""
             left: 0;
             width: 100vw;
             height: 100vh;
+            height: 100dvh;
             border: none;
             z-index: 999999;
             display: block; /* Boşlukları önlemek için */
@@ -52,21 +54,25 @@ st.markdown("""
     """, unsafe_allow_html=True)
 
 # -----------------------------------------------------------------------------
-# HTML Dosyasını Okuma ve Gösterme
+# Formu Gösterme
 # -----------------------------------------------------------------------------
-html_file_path = os.path.join(os.path.dirname(__file__), 'index.html')
+# Form "form" klasöründedir. Görseller sayfanın içine gömülür; böylece sayfa
+# tek parça açılır ve ayrı bir dosya adresine ihtiyaç duymaz.
+FORM_KLASORU = os.path.join(os.path.dirname(os.path.abspath(__file__)), "form")
+GORSELLER = {"logo-beyaz.png": "image/png", "model.webp": "image/webp"}
 
-if os.path.exists(html_file_path):
-    try:
-        with open(html_file_path, 'r', encoding='utf-8') as f:
-            html_code = f.read()
 
-        # DÜZELTME BURADA YAPILDI:
-        # 1. scrolling=True eklendi.
-        # 2. height değeri CSS ile ezilse de, Python tarafında bir yer kaplaması için bırakıldı.
-        components.html(html_code, height=1000, scrolling=True)
+def formu_hazirla():
+    with open(os.path.join(FORM_KLASORU, "index.html"), "r", encoding="utf-8") as f:
+        html = f.read()
+    for ad, tur in GORSELLER.items():
+        with open(os.path.join(FORM_KLASORU, ad), "rb") as f:
+            veri = base64.b64encode(f.read()).decode("ascii")
+        html = html.replace(f'src="{ad}"', f'src="data:{tur};base64,{veri}"')
+    return html
 
-    except Exception as e:
-        st.error(f"Hata: {e}")
-else:
-    st.error("index.html bulunamadı! Lütfen dosyanın app.py ile aynı klasörde olduğundan emin olun.")
+
+try:
+    components.html(formu_hazirla(), height=1000, scrolling=True)
+except OSError as e:
+    st.error(f"Form açılamadı: {e}")
