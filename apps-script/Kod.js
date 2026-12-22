@@ -23,6 +23,12 @@ function doPost(e) {
     
     var data = e.parameter; 
     
+    // Robot kontrolünden geçmeyen istek kaydedilmez
+    if (!robotDogrula_(data)) {
+      debugSheet.appendRow([new Date(), "ROBOT ENGELLENDİ", "Doğrulama yok, geçersiz ya da süresi dolmuş"]);
+      return ContentService.createTextOutput("Robot").setMimeType(ContentService.MimeType.TEXT);
+    }
+    
     // Hedef sayfa ismini oluştur (Örn: AĞUSTOS 2026)
     var now = new Date();
     var months = ["OCAK", "ŞUBAT", "MART", "NİSAN", "MAYIS", "HAZİRAN", "TEMMUZ", "AĞUSTOS", "EYLÜL", "EKİM", "KASIM", "ARALIK"];
@@ -120,6 +126,62 @@ function doPost(e) {
   }
 }
 
+// --- ROBOT KONTROLÜ ---
+// Form, gönderimden önce sunucunun verdiği imzalı soruyu çözer (SHA-256 iş kanıtı).
+// Her çözüm 10 dakika geçerli ve tek kullanımlıktır. Gizli anahtar Script Özellikleri'nde durur.
+const ROBOT_BIT = 14;
+const ROBOT_SURE_MS = 10 * 60 * 1000;
+
+function robotAnahtari_() {
+  var ozellikler = PropertiesService.getScriptProperties();
+  var anahtar = ozellikler.getProperty("ROBOT_ANAHTARI");
+  if (anahtar) return anahtar;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    anahtar = ozellikler.getProperty("ROBOT_ANAHTARI");
+    if (!anahtar) {
+      anahtar = Utilities.getUuid() + Utilities.getUuid();
+      ozellikler.setProperty("ROBOT_ANAHTARI", anahtar);
+    }
+    return anahtar;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function robotImzasi_(seed, exp) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(seed + "." + exp + "." + ROBOT_BIT, robotAnahtari_()));
+}
+
+function robotSorusu_() {
+  var seed = Utilities.getUuid(), exp = String(Date.now() + ROBOT_SURE_MS);
+  return { seed: seed, exp: exp, bits: ROBOT_BIT, sig: robotImzasi_(seed, exp) };
+}
+
+function robotDogrula_(data) {
+  if (data.website) return false; // insanların görmediği tuzak alan
+  var seed = String(data.robotSeed || ""), exp = String(data.robotExp || ""), nonce = String(data.robotNonce || "");
+  if (!seed || !/^\d+$/.test(exp) || !/^\d{1,12}$/.test(nonce) || Number(exp) < Date.now()) return false;
+  if (String(data.robotSig || "") !== robotImzasi_(seed, exp)) return false;
+  
+  var ozet = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, seed + "." + nonce, Utilities.Charset.UTF_8);
+  for (var bit = 0; bit < ROBOT_BIT; bit++) {
+    if ((ozet[bit >> 3] & 255) >> (7 - (bit & 7)) & 1) return false;
+  }
+  
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var onbellek = CacheService.getScriptCache();
+    if (onbellek.get("robot_" + seed)) return false;
+    onbellek.put("robot_" + seed, "1", ROBOT_SURE_MS / 1000 + 60);
+    return true;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 // --- ŞUBENİN KENDİ SİPARİŞ LİSTESİNE KAYIT (örn. Hendek) ---
 // TC kimlik numarası bilerek yazılmaz; yalnızca arama için gereken bilgiler gider.
 function subeTablosunaYaz_(data, now, sayfaAdi) {
@@ -176,12 +238,16 @@ function saglikKontrolu_() {
     try { SpreadsheetApp.openById(id).getEditors(); return true; } catch (err) { return false; }
   };
   sonuc["Ana tablo"] = erisim(SHEET_ID);
+  try { sonuc["Robot kontrolü"] = !!robotSorusu_().sig; } catch (err) { sonuc["Robot kontrolü"] = false; }
   Object.keys(SUBE_TABLOLARI).forEach(function(b) { sonuc[b] = erisim(SUBE_TABLOLARI[b].id); });
   return ContentService.createTextOutput(JSON.stringify(sonuc)).setMimeType(ContentService.MimeType.JSON);
 }
 
 // --- GET TALEBİ: SPAM / MÜKERRER SORGUSU ---
 function doGet(e) {
+  if (e && e.parameter && e.parameter.action === "robotChallenge") {
+    return ContentService.createTextOutput(JSON.stringify(robotSorusu_())).setMimeType(ContentService.MimeType.JSON);
+  }
   try {
     if (e && e.parameter && e.parameter.saglik) return saglikKontrolu_();
     

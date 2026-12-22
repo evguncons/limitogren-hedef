@@ -99,6 +99,20 @@ form { margin-top: 18px; }
 .konum dd { margin: 0; font-weight: 700; font-size: 16px; line-height: 1.2; }
 .degistir { min-height: 44px; padding: 0 10px; font-weight: 700; font-size: 15px; color: var(--magenta); text-decoration: underline; text-underline-offset: 3px; }
 
+/* Robot kontrolü */
+.robot { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 8px 16px; border: 2px solid #dcb6c9; border-radius: 14px; font-weight: 700; font-size: 18px; text-align: left; }
+.robot:hover { border-color: var(--magenta); }
+.kutu { position: relative; flex: none; width: 30px; height: 30px; border: 3px solid #b98aa1; border-radius: 9px; }
+.robot svg { position: absolute; inset: 1px; width: 22px; height: 22px; opacity: 0; transform: scale(.4); transition: .2s; color: var(--beyaz); }
+.robot small { display: block; font-size: 14px; font-weight: 500; color: var(--soluk); }
+.robot[data-durum="calisiyor"] .kutu { border-radius: 50%; border-color: #f3c6dc; border-top-color: var(--magenta); animation: don .8s linear infinite; }
+.robot[data-durum="tamam"] { border-color: #12874b; }
+.robot[data-durum="tamam"] .kutu { background: #12874b; border-color: #12874b; }
+.robot[data-durum="tamam"] svg { opacity: 1; transform: none; }
+.robot.hatali { border-color: #b3261e; }
+@keyframes don { to { transform: rotate(360deg); } }
+.tuzak { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
 .ana {
   display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; padding: 10px 24px; border-radius: 18px;
   background: var(--magenta); color: var(--beyaz); font-size: 20px; font-weight: 800; text-align: center; text-decoration: none; transition: background .15s, transform .1s;
@@ -159,6 +173,7 @@ form { margin-top: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .robot[data-durum="calisiyor"] .kutu { animation: none !important; }
 }
 
 /* ===== B: model + macenta zemin ===== */
@@ -195,6 +210,8 @@ html, body { background: var(--magenta); }
 .alan input:focus { border-color: var(--sari); box-shadow: 0 0 0 3px var(--sari); }
 .alan.hatali input { border-color: var(--murekkep); background: #fff0c2; }
 .hata { color: #ffe486; }
+.robot { border-color: transparent; background: var(--beyaz); color: var(--murekkep); }
+.robot.hatali { border-color: var(--murekkep); background: #fff0c2; }
 .konum { background: rgba(61, 2, 33, .32); }
 .konum dt { color: #ffe0ee; }
 .degistir { color: var(--beyaz); }
@@ -343,7 +360,7 @@ html, body { background: var(--magenta); }
   const $ = id => document.getElementById(id);
   const ekran = $('ekran');
   const yeniForm = () => ({ tc: "", name: "", surname: "", phone: "" });
-  let cevap = {}, form = yeniForm(), adim = 0, sayacZamani = null, gonderiliyor = false, yanitsizTelefon = '';
+  let cevap = {}, form = yeniForm(), adim = 0, sayacZamani = null, gonderiliyor = false, yanitsizTelefon = '', robot = null, robotIsi = null;
 
   function el(tag, props, ...cocuklar) {
     const n = document.createElement(tag);
@@ -457,11 +474,67 @@ html, body { background: var(--magenta); }
         el('dl', { class: 'konum genis' },
           satir('Şube', cevap.branch.replace(' Şubesi', '')), satir('Şehir', sube.city), satir('İlçe', sube.district),
           el('button', { type: 'button', class: 'degistir', onclick: () => adimaGit(ADIMLAR.findIndex(a => a.key === 'branch')) }, 'Değiştir')),
+        el('div', { class: 'tuzak', 'aria-hidden': 'true' }, el('input', { id: 'in-website', name: 'website', tabindex: '-1', autocomplete: 'off' })),
+        el('div', { class: 'genis' },
+          el('button', { type: 'button', class: 'robot', id: 'robot', role: 'checkbox', 'aria-checked': 'false', onclick: robotuDogrula },
+            el('span', { class: 'kutu', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l5 5 9-11"/></svg>' }),
+            el('span', {}, 'Ben robot değilim', el('small', { id: 'robot-not', 'aria-live': 'polite' }, 'Doğrulamak için dokunun'))),
+          el('p', { class: 'hata', id: 'hata-robot', role: 'alert', hidden: true })),
         el('div', { class: 'genis' },
           el('button', { type: 'submit', class: 'ana', id: 'gonder' }, 'Limitimi hesapla'),
           el('p', { class: 'hata', id: 'hata-genel', role: 'alert', hidden: true }))));
     goster(baslik, el('p', { class: 'aciklama' }, s.not), f,
       el('p', { class: 'gizlilik' }, 'Bilgilerinizin nasıl korunduğunu ', el('a', { href: KVKK_URL, target: '_blank', rel: 'noopener' }, 'Kişisel Veriler Politikası'), ' sayfasında okuyabilirsiniz.'));
+    robotuCiz(robot ? 'tamam' : 'bos');
+  }
+
+  /* ---------- Robot kontrolü ---------- */
+  function robotuCiz(durum) {
+    const b = $('robot');
+    if (!b) return;
+    b.dataset.durum = durum;
+    b.setAttribute('aria-checked', String(durum === 'tamam'));
+    b.classList.remove('hatali');
+    $('hata-robot').hidden = true;
+    $('robot-not').textContent = { bos: 'Doğrulamak için dokunun', calisiyor: 'Doğrulanıyor', tamam: 'Doğrulandı' }[durum];
+  }
+  function robotHatasi(mesaj) {
+    robotuCiz('bos');
+    const p = $('hata-robot');
+    if (!p) return;
+    $('robot').classList.add('hatali');
+    p.textContent = mesaj; p.hidden = false;
+  }
+  async function istek(url, secenek, sure) {
+    const kes = new AbortController(), z = setTimeout(() => kes.abort(), sure);
+    try {
+      const r = await fetch(url, { ...secenek, signal: kes.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    } finally { clearTimeout(z); }
+  }
+  async function robotCoz() {
+    const c = await istek(SCRIPT_URL + '?action=robotChallenge&t=' + Date.now(), {}, 20000);
+    const enc = new TextEncoder(), tamBayt = c.bits >> 3, kalan = c.bits & 7;
+    for (let bas = 0; ; bas += 256) {
+      const grup = await Promise.all(Array.from({ length: 256 }, (_, i) => crypto.subtle.digest('SHA-256', enc.encode(c.seed + '.' + (bas + i)))));
+      for (let i = 0; i < 256; i++) {
+        const h = new Uint8Array(grup[i]);
+        let ok = true;
+        for (let k = 0; k < tamBayt; k++) if (h[k]) { ok = false; break; }
+        if (ok && kalan && h[tamBayt] >> (8 - kalan)) ok = false;
+        if (ok) return { seed: c.seed, exp: c.exp, sig: c.sig, nonce: String(bas + i), bitis: Date.now() + 540000 };
+      }
+    }
+  }
+  function robotuDogrula() {
+    if (robot || robotIsi) return robotIsi;
+    robotuCiz('calisiyor');
+    robotIsi = robotCoz()
+      .then(r => { robot = r; robotuCiz('tamam'); })
+      .catch(() => robotHatasi('Doğrulama yapılamadı. İnternet bağlantınızı kontrol edip tekrar dokunun.'))
+      .finally(() => { robotIsi = null; });
+    return robotIsi;
   }
 
   /* ---------- Gönderim ---------- */
@@ -479,6 +552,9 @@ html, body { background: var(--magenta); }
     if (gonderiliyor) return;
     const hatalilar = ['name', 'surname', 'tc', 'phone'].filter(k => !hataYaz(k));
     if (hatalilar.length) { $('in-' + hatalilar[0]).focus(); return; }
+    if (robotIsi) await robotIsi;
+    if (gonderiliyor) return;
+    if (!robot) { if ($('hata-robot').hidden) robotHatasi('Devam etmek için bu kutuya dokunun.'); $('robot').focus(); return; }
 
     gonderiliyor = true;
     const b = $('gonder'), genel = $('hata-genel');
@@ -488,25 +564,39 @@ html, body { background: var(--magenta); }
     const karar = getVariationLimit(cevap), sube = SUBELER[cevap.branch];
     const temiz = v => v.trim().replace(/\s+/g, ' ');
     const telefon = '0' + telefonTemizle(form.phone);
+    const veri = {
+      tc: form.tc, name: temiz(form.name), surname: temiz(form.surname), phone: telefon,
+      city: sube.city, district: sube.district, branch: cevap.branch,
+      hasIcra: cevap.hasIcra, isWorking: cevap.isWorking, hasTapu: cevap.hasTapu, age: cevap.age, gender: cevap.gender,
+      status: karar.approved ? 'KABUL EDİLDİ' : 'REDDEDİLDİ', amount: karar.approved ? karar.limit : '',
+      website: $('in-website').value
+    };
+    const oncekiYanitsiz = yanitsizTelefon === telefon;
     let yanit = '';
     try {
-      yanit = await kaydet({
-        tc: form.tc, name: temiz(form.name), surname: temiz(form.surname), phone: telefon,
-        city: sube.city, district: sube.district, branch: cevap.branch,
-        hasIcra: cevap.hasIcra, isWorking: cevap.isWorking, hasTapu: cevap.hasTapu, age: cevap.age, gender: cevap.gender,
-        status: karar.approved ? 'KABUL EDİLDİ' : 'REDDEDİLDİ', amount: karar.approved ? karar.limit : ''
-      });
+      // Doğrulamanın süresi dolduysa arka planda bir kez yenilenir
+      for (let deneme = 0; deneme < 2; deneme++) {
+        if (!robot || robot.bitis < Date.now()) robot = await robotCoz();
+        const c = robot;
+        robot = null; // her çözüm tek kullanımlık
+        yanit = '';
+        yanitsizTelefon = telefon;
+        yanit = await kaydet({ ...veri, robotSeed: c.seed, robotExp: c.exp, robotSig: c.sig, robotNonce: c.nonce });
+        yanitsizTelefon = '';
+        if (yanit !== 'Robot') break;
+      }
     } catch (err) { console.error('Gönderim hatası:', err); }
     gonderiliyor = false;
     $('geri').disabled = false;
 
     // Yanıtı alınamayan ilk deneme aslında kaydedilmiş olabilir; o zaman ikinci denemedeki "mükerrer" başarı demektir
-    const kayitli = yanit === 'Success' || (yanit === 'Duplicate Blocked' && yanitsizTelefon === telefon);
+    const kayitli = yanit === 'Success' || (yanit === 'Duplicate Blocked' && oncekiYanitsiz);
     if (kayitli) return karar.approved ? onayEkrani(karar.limit, sube) : davetEkrani(sube);
     if (yanit === 'Duplicate Blocked') return mukerrerEkrani();
-    if (!yanit) yanitsizTelefon = telefon;
+    robotuCiz('bos');
     b.disabled = false; b.textContent = 'Limitimi hesapla';
     ekran.querySelector('.degistir').disabled = false;
+    if (yanit === 'Robot') return robotHatasi('Doğrulamanın süresi doldu. Kutuya tekrar dokunun.');
     genel.textContent = 'Başvurunuz gönderilemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.';
     genel.hidden = false;
   }
@@ -570,7 +660,7 @@ html, body { background: var(--magenta); }
   }
   function bastan() {
     clearInterval(sayacZamani);
-    cevap = {}; form = yeniForm(); yanitsizTelefon = '';
+    cevap = {}; form = yeniForm(); yanitsizTelefon = ''; robot = null;
     $('etiket').classList.remove('hazir');
     $('tutar').textContent = '???.???';
     $('ust').hidden = false;
