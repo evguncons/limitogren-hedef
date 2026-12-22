@@ -70,12 +70,12 @@ function doPost(e) {
     var targetRow = realLastRow + 1;
     
     // --- SPAM (MÜKERRER) KONTROLÜ - EXCEL'E YAZMADAN HEMEN ÖNCE ---
-    var cleanNewPhone = String(data.phone || "").replace(/[^0-9]/g, '');
+    var cleanNewPhone = telefonSade_(data.phone);
     if (cleanNewPhone) {
       var allData = sheet.getDataRange().getValues();
       // E sütunu (indeks 4) telefon numarası alanıdır
       for (var rowIdx = 1; rowIdx < allData.length; rowIdx++) {
-        var existingPhone = String(allData[rowIdx][4]).replace(/[^0-9]/g, '');
+        var existingPhone = telefonSade_(allData[rowIdx][4]);
         if (existingPhone === cleanNewPhone) {
           debugSheet.appendRow([new Date(), "SPAM ENGELLENDİ", "Aynı numara ile kayıt denemesi: " + cleanNewPhone]);
           return ContentService.createTextOutput("Duplicate Blocked").setMimeType(ContentService.MimeType.TEXT);
@@ -124,6 +124,11 @@ function doPost(e) {
     }
     return ContentService.createTextOutput("Error: " + err.toString()).setMimeType(ContentService.MimeType.TEXT);
   }
+}
+
+// Tablo telefonun başındaki 0'ı sildiği için numaralar 0 ve 90 olmadan karşılaştırılır
+function telefonSade_(telefon) {
+  return String(telefon == null ? "" : telefon).replace(/[^0-9]/g, '').replace(/^90(?=\d{10}$)/, '').replace(/^0+/, '');
 }
 
 // --- ROBOT KONTROLÜ ---
@@ -256,7 +261,7 @@ function doGet(e) {
     }
     
     var checkPhone = e.parameter.phone;
-    var cleanCheckPhone = String(checkPhone).replace(/[^0-9]/g, '');
+    var cleanCheckPhone = telefonSade_(checkPhone);
     
     if (!cleanCheckPhone) {
       return ContentService.createTextOutput(JSON.stringify({ exists: false })).setMimeType(ContentService.MimeType.JSON);
@@ -287,7 +292,7 @@ function doGet(e) {
     var data = sheet.getDataRange().getValues();
     // E sütununda (indeks 4) kayıtlı numara var mı diye tarıyoruz
     for (var i = 1; i < data.length; i++) {
-      var rowPhone = String(data[i][4]).replace(/[^0-9]/g, '');
+      var rowPhone = telefonSade_(data[i][4]);
       if (rowPhone === cleanCheckPhone) {
          return ContentService.createTextOutput(JSON.stringify({ exists: true })).setMimeType(ContentService.MimeType.JSON);
       }
